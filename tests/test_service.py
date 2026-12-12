@@ -89,9 +89,10 @@ def test_unknown_module_raises(tmp_path):
 
 def test_tools_status(tmp_path):
     svc = _svc(tmp_path)
+    from redpilot.modules.toolkit import TOOL_REGISTRY
     tools = svc.tools_status()
-    assert len(tools) == 10
-    assert {t.name for t in tools} >= {"subfinder", "httpx", "nuclei"}
+    assert len(tools) == len(TOOL_REGISTRY)
+    assert {t.name for t in tools} >= {"subfinder", "httpx", "nuclei", "garak", "xsstrike"}
 
 
 def test_severity_counts_helper():

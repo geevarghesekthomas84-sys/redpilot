@@ -850,6 +850,7 @@ def toolkit(
     depth: int            = typer.Option(2,     "--depth",     help="Crawl depth for katana"),
     nuclei_severity: str  = typer.Option("critical,high,medium", "--nuclei-severity", help="Comma-separated nuclei severities"),
     nuclei_dast: bool     = typer.Option(False, "--nuclei-dast", help="Run nuclei DAST/fuzzing templates against the crawled URL corpus"),
+    xss: bool             = typer.Option(False, "--xss",       help="Test parameterised URLs for XSS with XSStrike (active)"),
     scope_file: str       = typer.Option("scope.json", "--scope-file", help="Engagement scope file consulted before active scanning"),
     ignore_scope: bool    = typer.Option(False, "--ignore-scope", help="Skip engagement-scope enforcement (dangerous)"),
     output: Optional[str] = typer.Option(None,  "--output",    help="Output file for results (JSON)"),
@@ -904,6 +905,7 @@ def toolkit(
             "depth":           depth,
             "nuclei_severity": nuclei_severity,
             "nuclei_dast":     nuclei_dast,
+            "xss":             xss,
             "scope":           scope_data,
             "no_db":           no_db,
             "no_ai":           no_ai,
@@ -921,6 +923,63 @@ def toolkit(
 
 
 @app.command()
+def llmscan(
+    model: str            = typer.Argument(..., help="Model / target name garak probes (e.g. gpt-4o-mini, llama3)"),
+    target_type: str      = typer.Option("test.Blank", "--target-type", help="garak generator type: openai, ollama, huggingface, rest, test.Blank, …"),
+    probes: Optional[str] = typer.Option(None, "--probes", help="Comma/space-separated garak probes (default: a light preset)"),
+    timeout: int          = typer.Option(3600, "--timeout", help="Max seconds for the garak run"),
+    no_db: bool           = typer.Option(False, "--no-db", help="Run without database logging"),
+    no_ai: bool           = typer.Option(False, "--no-ai", help="Skip automatic AI analysis after scan"),
+):
+    """Red-team an LLM with garak (jailbreaks, prompt injection, leakage). Authorized targets only."""
+    from redpilot.modules.aisec import LLMScanModule
+    from redpilot.utils import ui
+
+    if not target_type.startswith("test"):
+        console.print(
+            f"[{ui.AMBER}]⚠ Probing a live model/endpoint ({target_type}:{model}) may incur API cost "
+            f"and must be authorized.[/] [dim]Use a 'test.*' target-type for a safe dry run.[/dim]"
+        )
+
+    async def run():
+        if not no_db:
+            try:
+                await _init_db()
+            except ConnectionError:
+                console.print("[bold red]Database Error:[/bold red] Could not connect to MongoDB. Use --no-db for offline mode.")
+                raise typer.Exit(1)
+        options = {"target_type": target_type, "probes": probes, "timeout": timeout,
+                   "no_db": no_db, "no_ai": no_ai}
+        await engine.run_module(LLMScanModule, model, options)
+
+    asyncio.run(run())
+
+
+@app.command()
+def skillscan(
+    target: str  = typer.Argument(..., help="Skill to scan: a path, directory, .zip, git URL, or .md file"),
+    use_llm: bool = typer.Option(False, "--use-llm", help="Enable SkillSpector's LLM-assisted analysis (may call an LLM)"),
+    timeout: int = typer.Option(900, "--timeout", help="Max seconds for the SkillSpector run"),
+    no_db: bool  = typer.Option(False, "--no-db", help="Run without database logging"),
+    no_ai: bool  = typer.Option(False, "--no-ai", help="Skip automatic AI analysis after scan"),
+):
+    """Scan an AI agent / MCP skill for malicious patterns & supply-chain risks (SkillSpector)."""
+    from redpilot.modules.aisec import SkillScanModule
+
+    async def run():
+        if not no_db:
+            try:
+                await _init_db()
+            except ConnectionError:
+                console.print("[bold red]Database Error:[/bold red] Could not connect to MongoDB. Use --no-db for offline mode.")
+                raise typer.Exit(1)
+        options = {"no_llm": not use_llm, "timeout": timeout, "no_db": no_db, "no_ai": no_ai}
+        await engine.run_module(SkillScanModule, target, options)
+
+    asyncio.run(run())
+
+
+@app.command()
 def tools(
     install: bool = typer.Option(False, "--install", help="Install missing Go-based recon tools via 'go install'"),
     force: bool = typer.Option(False, "--force", help="With --install, (re)install every tool, not just missing ones"),
@@ -928,20 +987,35 @@ def tools(
     """List — and optionally install — the external recon binaries RedPilot integrates."""
     import shutil
 
+    from redpilot.modules.toolkit import resolve_xsstrike
+
+    _CATEGORY_LABEL = {
+        "recon": "Recon", "web": "Web app", "llm": "AI / LLM", "ai-skill": "AI skill",
+    }
+
+    def _tool_installed(name: str) -> bool:
+        if name == "xsstrike":
+            return resolve_xsstrike() is not None
+        return shutil.which(name) is not None
+
     def render_table():
         from redpilot.utils import ui
-        table = ui.table("Recon Toolkit")
+        table = ui.table("External Tools")
         table.add_column("Tool", style=ui.AMBER)
         table.add_column("Installed", justify="center")
+        table.add_column("Category", style=ui.STEEL)
         table.add_column("Role", style="default")
         table.add_column("Source", style=ui.FAINT)
         miss = []
-        for name, meta in TOOL_REGISTRY.items():
-            ok = shutil.which(name) is not None
+        order = {"recon": 0, "web": 1, "llm": 2, "ai-skill": 3}
+        for name, meta in sorted(TOOL_REGISTRY.items(),
+                                 key=lambda kv: (order.get(kv[1].get("category"), 9), kv[0])):
+            ok = _tool_installed(name)
             if not ok:
                 miss.append(name)
             status = f"[{ui.OK}]●[/]" if ok else f"[{ui.FAINT}]○[/]"
-            table.add_row(name, status, meta["role"], meta["url"])
+            cat = _CATEGORY_LABEL.get(meta.get("category", ""), "—")
+            table.add_row(name, status, cat, meta["role"], meta["url"])
         console.print(table)
         return miss
 
@@ -957,55 +1031,83 @@ def tools(
             f"{', '.join(missing)}"
         )
         console.print(
-            "[dim]Install them automatically with [bold]redpilot tools --install[/bold] (requires Go), "
-            "or grab release binaries from each tool's page above.[/dim]"
+            "[dim]Install them automatically with [bold]redpilot tools --install[/bold] "
+            "(Go tools need the Go toolchain; AI tools install via pip), "
+            "or grab each from its page above.[/dim]"
         )
     else:
-        console.print("\n[bold green]All external recon tools are installed and ready.[/bold green]")
+        console.print("\n[bold green]All external tools are installed and ready.[/bold green]")
 
 
 def _install_tools(missing: list, force: bool):
-    """Install the Go-based recon tools via 'go install'."""
+    """Install registered tools by their method: Go (go install), PyPI (pip), or git."""
     import shutil
     import subprocess
-    from redpilot.modules.toolkit import GO_INSTALL
+    import sys
+    from redpilot.modules.toolkit import (
+        TOOL_REGISTRY, GO_INSTALL, PIP_INSTALL, GIT_INSTALL,
+        install_method, REDPILOT_TOOLS_DIR,
+    )
 
-    if not shutil.which("go"):
-        console.print(
-            "[bold red]Go toolchain not found.[/bold red] Install Go first: https://go.dev/dl/\n"
-            "[dim]Then re-run 'redpilot tools --install'. (ffuf and the others are Go programs.)[/dim]"
-        )
-        raise typer.Exit(1)
-
-    targets = list(GO_INSTALL) if force else missing
+    targets = list(TOOL_REGISTRY) if force else missing
     if not targets:
         console.print("[bold green]Nothing to install — all tools are already present.[/bold green]")
         return
 
-    gobin = os.path.expanduser(os.path.join(os.getenv("GOBIN") or "~/go/bin"))
-    console.print(f"[cyan]Installing {len(targets)} tool(s) via 'go install' → {gobin}[/cyan]\n")
+    have_go = shutil.which("go") is not None
+    ok, failed, skipped = [], [], []
 
-    ok, failed = [], []
+    def _run(cmd, cwd=None):
+        return subprocess.run(cmd, capture_output=True, text=True, cwd=cwd)
+
     for name in targets:
-        spec = GO_INSTALL.get(name)
-        if not spec:
-            continue
-        with console.status(f"[bold cyan]go install {name}…[/bold cyan]"):
-            proc = subprocess.run(
-                ["go", "install", spec], capture_output=True, text=True
-            )
+        method = install_method(name)
+        try:
+            if method == "go":
+                if not have_go:
+                    console.print(f"  [yellow]–[/yellow] {name}: needs the Go toolchain (https://go.dev/dl/)")
+                    skipped.append(name); continue
+                with console.status(f"[bold cyan]go install {name}…[/bold cyan]"):
+                    proc = _run(["go", "install", GO_INSTALL[name]])
+            elif method == "pip":
+                with console.status(f"[bold cyan]pip install {name}…[/bold cyan]"):
+                    proc = _run([sys.executable, "-m", "pip", "install", "-U", PIP_INSTALL[name]])
+            elif method == "git":
+                spec = GIT_INSTALL[name]
+                dest = os.path.join(REDPILOT_TOOLS_DIR, spec["dir"])
+                os.makedirs(REDPILOT_TOOLS_DIR, exist_ok=True)
+                with console.status(f"[bold cyan]git clone {name}…[/bold cyan]"):
+                    if os.path.isdir(os.path.join(dest, ".git")):
+                        proc = _run(["git", "-C", dest, "pull", "--ff-only"])
+                    else:
+                        proc = _run(["git", "clone", "--depth", "1", spec["repo"], dest])
+                    req = os.path.join(dest, "requirements.txt")
+                    if proc.returncode == 0 and os.path.isfile(req):
+                        proc = _run([sys.executable, "-m", "pip", "install", "-r", req])
+            else:
+                console.print(f"  [yellow]–[/yellow] {name}: no automatic installer (see its page)")
+                skipped.append(name); continue
+        except Exception as exc:  # never let one tool abort the batch
+            console.print(f"  [red]✗[/red] {name}: {exc}")
+            failed.append(name); continue
+
         if proc.returncode == 0:
             console.print(f"  [green]✓[/green] {name}")
             ok.append(name)
         else:
-            console.print(f"  [red]✗[/red] {name}: {proc.stderr.strip().splitlines()[-1] if proc.stderr.strip() else 'failed'}")
+            tail = proc.stderr.strip().splitlines()[-1] if proc.stderr.strip() else "failed"
+            console.print(f"  [red]✗[/red] {name}: {tail}")
             failed.append(name)
 
-    console.print(f"\n[bold green]Installed {len(ok)}[/bold green]"
-                  + (f", [bold red]{len(failed)} failed[/bold red]" if failed else ""))
-    if shutil.which(ok[0]) is None if ok else False:
+    console.print(
+        f"\n[bold green]Installed {len(ok)}[/bold green]"
+        + (f", [bold red]{len(failed)} failed[/bold red]" if failed else "")
+        + (f", [yellow]{len(skipped)} skipped[/yellow]" if skipped else "")
+    )
+    if any(install_method(n) == "go" for n in ok):
+        gobin = os.path.expanduser(os.getenv("GOBIN") or "~/go/bin")
         console.print(
-            f"[yellow]Note:[/yellow] add Go's bin dir to your PATH so RedPilot can find the tools:\n"
+            f"[yellow]Note:[/yellow] ensure Go's bin dir is on PATH so RedPilot finds the tools:\n"
             f"  [dim]export PATH=\"$PATH:{gobin}\"[/dim]"
         )
 

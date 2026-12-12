@@ -222,9 +222,29 @@ subfinder / assetfinder  →  dnsx  →  httpx  →  katana / hakrawler
 | `httpx` | HTTP probing & fingerprinting | `nuclei` | Template-based vuln scanning |
 | `katana` | Next-gen crawling | `hakrawler` | Fast endpoint crawler |
 
+**Web app:** add `--xss` to run **XSStrike** against the pipeline's parameterised URLs
+(`redpilot toolkit example.com --xss`).
+
 </td>
 </tr>
 </table>
+
+### 🤖 AI-security tools <sup>new in 2.1</sup>
+
+Red-team the AI stack too — these target an **AI model** and a **skill package**, not a
+website, so they're standalone commands (not part of the web pipeline):
+
+| Command | Tool | What it does |
+|---|---|---|
+| `redpilot llmscan <model>` | [garak](https://github.com/NVIDIA/garak) | Probes an LLM / endpoint for jailbreaks, prompt injection, leakage |
+| `redpilot skillscan <path\|url>` | [SkillSpector](https://github.com/NVIDIA/SkillSpector) | Flags malicious patterns & supply-chain risks in an AI agent / MCP skill |
+
+```bash
+redpilot llmscan gpt-4o-mini --target-type openai --probes promptinject   # authorized targets only
+redpilot skillscan ./my-skill/          # static scan of a skill before you install it
+redpilot tools                          # lists every tool by category + install status
+redpilot tools --install                # installs Go / pip / git tools by method
+```
 
 ---
 

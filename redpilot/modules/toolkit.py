@@ -37,18 +37,26 @@ from redpilot.utils.risk import build_finding
 from redpilot.utils.logger import logger
 from redpilot.utils.scope import is_in_scope
 
-# Reference metadata for every supported binary (used by `redpilot tools`).
+# Reference metadata for every supported external tool (used by `redpilot tools`).
+# `category` groups the listing: recon (web recon chain), web (web-app testing),
+# llm (AI/LLM red-teaming), ai-skill (AI agent / MCP skill supply-chain).
 TOOL_REGISTRY: Dict[str, Dict[str, str]] = {
-    "subfinder":   {"role": "Passive subdomain enumeration",      "url": "https://github.com/projectdiscovery/subfinder"},
-    "assetfinder": {"role": "Passive subdomain/asset discovery",  "url": "https://github.com/tomnomnom/assetfinder"},
-    "dnsx":        {"role": "Fast DNS resolver / toolkit",        "url": "https://github.com/projectdiscovery/dnsx"},
-    "httpx":       {"role": "HTTP(S) probing & fingerprinting",   "url": "https://github.com/projectdiscovery/httpx"},
-    "katana":      {"role": "Next-gen crawling & spidering",      "url": "https://github.com/projectdiscovery/katana"},
-    "hakrawler":   {"role": "Fast endpoint crawler",             "url": "https://github.com/hakluke/hakrawler"},
-    "waybackurls": {"role": "Wayback Machine URL harvesting",     "url": "https://github.com/tomnomnom/waybackurls"},
-    "gau":         {"role": "getallurls historical URL fetch",    "url": "https://github.com/lc/gau"},
-    "ffuf":        {"role": "Content / directory fuzzing",        "url": "https://github.com/ffuf/ffuf"},
-    "nuclei":      {"role": "Template-based vulnerability scan",  "url": "https://github.com/projectdiscovery/nuclei"},
+    "subfinder":   {"role": "Passive subdomain enumeration",      "category": "recon",    "url": "https://github.com/projectdiscovery/subfinder"},
+    "assetfinder": {"role": "Passive subdomain/asset discovery",  "category": "recon",    "url": "https://github.com/tomnomnom/assetfinder"},
+    "dnsx":        {"role": "Fast DNS resolver / toolkit",        "category": "recon",    "url": "https://github.com/projectdiscovery/dnsx"},
+    "httpx":       {"role": "HTTP(S) probing & fingerprinting",   "category": "recon",    "url": "https://github.com/projectdiscovery/httpx"},
+    "katana":      {"role": "Next-gen crawling & spidering",      "category": "recon",    "url": "https://github.com/projectdiscovery/katana"},
+    "hakrawler":   {"role": "Fast endpoint crawler",             "category": "recon",    "url": "https://github.com/hakluke/hakrawler"},
+    "waybackurls": {"role": "Wayback Machine URL harvesting",     "category": "recon",    "url": "https://github.com/tomnomnom/waybackurls"},
+    "gau":         {"role": "getallurls historical URL fetch",    "category": "recon",    "url": "https://github.com/lc/gau"},
+    "ffuf":        {"role": "Content / directory fuzzing",        "category": "recon",    "url": "https://github.com/ffuf/ffuf"},
+    "nuclei":      {"role": "Template-based vulnerability scan",  "category": "recon",    "url": "https://github.com/projectdiscovery/nuclei"},
+    # Web-application testing (wired into the toolkit pipeline, opt-in).
+    "xsstrike":    {"role": "Context-aware XSS detection (reflected & DOM)", "category": "web", "url": "https://github.com/s0md3v/XSStrike"},
+    # AI/LLM red-teaming (run directly via `redpilot llmscan`).
+    "garak":       {"role": "LLM vulnerability scanner (jailbreaks, injection)", "category": "llm", "url": "https://github.com/NVIDIA/garak"},
+    # AI agent / MCP skill supply-chain scanning (run via `redpilot skillscan`).
+    "skillspector":{"role": "Scans AI agent / MCP skills for risks", "category": "ai-skill", "url": "https://github.com/NVIDIA/SkillSpector"},
 }
 
 # `go install` specifications for the Go-based tools (used by `redpilot tools --install`).
@@ -64,6 +72,54 @@ GO_INSTALL: Dict[str, str] = {
     "gau":         "github.com/lc/gau/v2/cmd/gau@latest",
     "ffuf":        "github.com/ffuf/ffuf/v2@latest",
 }
+
+# Python tools installable from PyPI (used by `redpilot tools --install`).
+PIP_INSTALL: Dict[str, str] = {
+    "garak":        "garak",
+    "skillspector": "skillspector",
+}
+
+# Tools installed from a git checkout (no PyPI entry point). XSStrike runs as
+# `python xsstrike.py`, so RedPilot clones it and resolves the script path.
+GIT_INSTALL: Dict[str, Dict[str, str]] = {
+    "xsstrike": {"repo": "https://github.com/s0md3v/XSStrike", "dir": "XSStrike", "entry": "xsstrike.py"},
+}
+
+# Default location RedPilot clones git-based tools into.
+REDPILOT_TOOLS_DIR = os.path.expanduser(
+    os.getenv("REDPILOT_TOOLS_DIR", os.path.join("~", ".local", "share", "redpilot", "tools"))
+)
+
+
+def install_method(name: str) -> Optional[str]:
+    """Return how a registered tool installs: 'go', 'pip', 'git', or None."""
+    if name in GO_INSTALL:
+        return "go"
+    if name in PIP_INSTALL:
+        return "pip"
+    if name in GIT_INSTALL:
+        return "git"
+    return None
+
+
+def resolve_xsstrike() -> Optional[List[str]]:
+    """Return the argv prefix to invoke XSStrike, or None if it is not available.
+
+    Resolution order: an `xsstrike` binary on PATH (Kali package) → the
+    `XSSTRIKE_PATH` env var pointing at `xsstrike.py` → the default git-clone
+    location under `REDPILOT_TOOLS_DIR`.
+    """
+    import sys
+    if shutil.which("xsstrike"):
+        return ["xsstrike"]
+    env_path = os.getenv("XSSTRIKE_PATH")
+    if env_path and os.path.isfile(env_path):
+        return [sys.executable, env_path]
+    cloned = os.path.join(REDPILOT_TOOLS_DIR, GIT_INSTALL["xsstrike"]["dir"],
+                          GIT_INSTALL["xsstrike"]["entry"])
+    if os.path.isfile(cloned):
+        return [sys.executable, cloned]
+    return None
 
 # Map nuclei severities onto RedPilot severities.
 _NUCLEI_SEVERITY = {
@@ -90,6 +146,7 @@ class ToolkitModule(BaseModule):
         do_urls   = self.options.get("urls", True)
         do_fuzz   = self.options.get("fuzz", False)   # off by default (needs wordlist)
         do_nuclei = self.options.get("nuclei", True)
+        do_xss    = self.options.get("xss", False)    # off by default (XSStrike, active)
 
         task = progress.add_task(f"[green]Recon toolkit pipeline on {domain}...", total=100)
 
@@ -193,6 +250,14 @@ class ToolkitModule(BaseModule):
             cap = self.options.get("nuclei_url_cap", 2000)
             targets = list(dict.fromkeys([*live_urls, *sorted(corpus)]))[:cap]
             findings.extend(await self._nuclei(domain, targets))
+        progress.update(task, completed=92)
+
+        # ── Stage 8: XSS detection (opt-in, XSStrike) ─────────────────────
+        if do_xss:
+            progress.update(task, description="[cyan]Testing for XSS (XSStrike)...")
+            scope = self.options.get("scope")
+            corpus = [u for u in url_corpus if not scope or is_in_scope(u, scope)]
+            findings.extend(await self._xss(domain, live_urls, corpus))
         progress.update(task, completed=100)
 
         return findings
@@ -386,6 +451,78 @@ class ToolkitModule(BaseModule):
                     "tags": info.get("tags", []),
                     "reference": info.get("reference", []),
                 },
+            ))
+        return findings
+
+    async def _xss(self, domain: str, live_urls: List[str], corpus: List[str]) -> List[Dict[str, Any]]:
+        """Run XSStrike against parameterised URLs and parse its findings."""
+        argv = resolve_xsstrike()
+        if argv is None:
+            return [self._missing_tool_finding(domain, "xsstrike")]
+
+        # XSStrike tests GET/POST parameters, so prefer URLs that carry a query
+        # string. Deduplicate and cap to keep the (active) stage bounded.
+        candidates = [u for u in dict.fromkeys([*live_urls, *corpus])
+                      if "?" in u and "=" in u]
+        cap = int(self.options.get("xss_url_cap", 10))
+        candidates = candidates[:cap]
+        if not candidates:
+            return [build_finding(
+                domain, "xss_no_candidates",
+                "XSStrike stage ran but found no URLs with query parameters to test.",
+                "Info", "Supply parameterised URLs (e.g. via crawling) to exercise XSS testing.",
+                "toolkit",
+            )]
+
+        findings: List[Dict[str, Any]] = []
+        timeout = int(self.options.get("xss_timeout", 180))
+        for url in candidates:
+            # --skip bypasses XSStrike's interactive confirmation prompts.
+            out = await self._exec("xsstrike", [*argv, "-u", url, "--skip"],
+                                   stdin_data=None, timeout=timeout)
+            findings.extend(self._parse_xsstrike(url, out))
+        if not any(f.get("vuln_type", "").startswith("xss") for f in findings):
+            findings.append(build_finding(
+                domain, "xss_scan_complete",
+                f"XSStrike tested {len(candidates)} parameterised URL(s); no XSS confirmed.",
+                "Info", "Review reflected parameters manually for context-specific bypasses.",
+                "toolkit", extra={"tested": len(candidates)},
+            ))
+        return findings
+
+    @staticmethod
+    def _parse_xsstrike(url: str, out: List[str]) -> List[Dict[str, Any]]:
+        """Turn XSStrike's console output into typed findings (best-effort)."""
+        text = "\n".join(out)
+        low = text.lower()
+        findings: List[Dict[str, Any]] = []
+
+        # A confirmed vector / payload is a strong positive signal.
+        payload_line = next((ln.strip() for ln in out
+                             if "payload" in ln.lower() or "vector" in ln.lower()), "")
+        if "vulnerable webpage" in low or "payload:" in low or "vector for" in low:
+            findings.append(build_finding(
+                url, "xss_vulnerable",
+                f"XSStrike reported a likely XSS vector on {url}."
+                + (f" {payload_line}" if payload_line else ""),
+                "High",
+                "Encode/escape the reflected parameter per its output context and add a CSP.",
+                "toolkit", extra={"evidence": payload_line[:300]},
+            ))
+        elif "reflection" in low and "0 reflection" not in low and "no reflection" not in low:
+            findings.append(build_finding(
+                url, "xss_reflection",
+                f"XSStrike found reflected input on {url} but did not confirm a working payload.",
+                "Low",
+                "Review the reflection context; it may be exploitable with a tailored payload.",
+                "toolkit",
+            ))
+        if "waf" in low and "detected" in low:
+            findings.append(build_finding(
+                url, "waf_detected",
+                f"XSStrike detected a WAF in front of {url}.",
+                "Info", "Account for WAF filtering when assessing exploitability.",
+                "toolkit",
             ))
         return findings
 

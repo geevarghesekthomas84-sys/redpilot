@@ -8,14 +8,51 @@ def _make(target="example.com", options=None):
     return ToolkitModule(target, options or {})
 
 
-def test_registry_has_all_ten_tools():
-    expected = {
+def test_registry_has_the_recon_tools():
+    recon = {
         "subfinder", "assetfinder", "dnsx", "httpx", "katana",
         "hakrawler", "waybackurls", "gau", "ffuf", "nuclei",
     }
-    assert set(TOOL_REGISTRY) == expected
+    assert recon <= set(TOOL_REGISTRY)
+    assert all(TOOL_REGISTRY[t]["category"] == "recon" for t in recon)
     for meta in TOOL_REGISTRY.values():
-        assert meta["role"] and meta["url"].startswith("https://")
+        assert meta["role"] and meta["url"].startswith("https://") and meta["category"]
+
+
+def test_registry_has_new_tools_with_categories():
+    from redpilot.modules.toolkit import install_method
+    assert TOOL_REGISTRY["xsstrike"]["category"] == "web"
+    assert TOOL_REGISTRY["garak"]["category"] == "llm"
+    assert TOOL_REGISTRY["skillspector"]["category"] == "ai-skill"
+    # install dispatch maps each new tool to the right installer
+    assert install_method("subfinder") == "go"
+    assert install_method("garak") == "pip"
+    assert install_method("skillspector") == "pip"
+    assert install_method("xsstrike") == "git"
+    assert install_method("nonexistent") is None
+
+
+def test_resolve_xsstrike_absent(monkeypatch, tmp_path):
+    import redpilot.modules.toolkit as tk
+    monkeypatch.setattr(tk.shutil, "which", lambda _: None)
+    monkeypatch.delenv("XSSTRIKE_PATH", raising=False)
+    monkeypatch.setattr(tk, "REDPILOT_TOOLS_DIR", str(tmp_path))
+    assert tk.resolve_xsstrike() is None
+
+
+def test_parse_xsstrike():
+    vuln = ToolkitModule._parse_xsstrike(
+        "https://x/?q=1",
+        ["[+] Vulnerable webpage: https://x/?q=1", "[+] Vector for q: <script>alert(1)</script>"],
+    )
+    kinds = {f["vuln_type"]: f["severity"] for f in vuln}
+    assert kinds.get("xss_vulnerable") == "High"
+
+    refl = ToolkitModule._parse_xsstrike("https://x/?q=1", ["Reflections found: 1"])
+    assert refl[0]["vuln_type"] == "xss_reflection" and refl[0]["severity"] == "Low"
+
+    clean = ToolkitModule._parse_xsstrike("https://x/?q=1", ["No reflection found"])
+    assert clean == []
 
 
 def test_domain_parsing():

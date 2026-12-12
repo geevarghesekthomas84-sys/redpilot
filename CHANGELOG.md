@@ -3,6 +3,34 @@
 All notable changes to RedPilot are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.1.0]
+
+### Added — three new security tools
+
+- **XSStrike** (web XSS scanner) — wired into the recon toolkit as an opt-in,
+  active stage: `redpilot toolkit <target> --xss` tests the pipeline's
+  parameterised URLs for reflected/DOM XSS and emits typed findings. RedPilot
+  resolves XSStrike from `PATH` (`xsstrike`), `XSSTRIKE_PATH`, or a managed git
+  clone under `REDPILOT_TOOLS_DIR`.
+- **garak** (NVIDIA LLM vulnerability scanner) — new `redpilot llmscan <model>`
+  command (`redpilot/modules/aisec.py:LLMScanModule`). Probes an LLM / endpoint
+  for jailbreaks, prompt injection and leakage; parses garak's JSONL report into
+  findings (one per failing probe, severity by fail-rate). Defaults to a safe
+  `test.*` generator; warns before touching a live model/endpoint.
+- **SkillSpector** (NVIDIA AI-agent / MCP skill scanner) — new
+  `redpilot skillscan <path|url>` command (`SkillScanModule`). Flags malicious
+  patterns, prompt injection and supply-chain risks in a skill package;
+  static-only (`--no-llm`) by default, `--use-llm` to opt in.
+- **`redpilot tools`** now groups tools by **category** (recon / web / llm /
+  ai-skill) and **`redpilot tools --install`** installs by method — Go
+  (`go install`), PyPI (`pip`, for garak/skillspector), or git clone (XSStrike),
+  not just Go.
+
+> garak and SkillSpector target an AI model and a skill package, not a website,
+> so they are standalone commands — deliberately **not** added to the web recon
+> pipeline or the autonomous agent's fixed action set. Output parsing is
+> best-effort and degrades gracefully when a tool is absent.
+
 ## [2.0.0]
 
 ### Changed — project renamed `spaf` → `redpilot` (RedPilot)

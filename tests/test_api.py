@@ -82,8 +82,10 @@ def test_unknown_job_404(client):
 
 
 def test_tools_endpoint(client):
+    from redpilot.modules.toolkit import TOOL_REGISTRY
     data = client.get("/tools", headers=H).json()
-    assert len(data["tools"]) == 10
+    assert len(data["tools"]) == len(TOOL_REGISTRY)
+    assert {t["name"] for t in data["tools"]} >= {"subfinder", "garak", "xsstrike"}
 
 
 def test_scope_add(client):
