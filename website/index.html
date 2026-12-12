@@ -167,6 +167,11 @@
   .flow .step small{display:block;color:var(--faint);font-size:11px;letter-spacing:.5px;margin-top:2px}
   .flow .arw{color:var(--amber);font-size:18px}
 
+  /* demo video */
+  .video{max-width:900px;margin:0 auto;border:1px solid var(--line);border-radius:16px;overflow:hidden;
+    background:#0a0f14;box-shadow:0 36px 80px -34px rgba(0,0,0,.8), 0 0 0 1px rgba(232,178,60,.04) inset;line-height:0}
+  .video video{display:block;width:100%;height:auto}
+
   /* final CTA */
   .final{margin-top:84px;border:1px solid var(--line);border-radius:18px;padding:46px 28px;text-align:center;
     background:
@@ -187,6 +192,7 @@
   <div class="nav">
     <span class="brand"><span class="dot"></span>RedPilot</span>
     <span class="links">
+      <a href="#demo">Demo</a>
       <a href="#what">What it does</a>
       <a href="#commands">Commands</a>
       <a href="#safety">Safety</a>
@@ -241,6 +247,15 @@
        LLM jailbreak &amp; prompt-injection scanning with <code>llmscan</code> (NVIDIA garak), and AI-agent / MCP skill
        auditing with <code>skillscan</code> (NVIDIA SkillSpector).</p>
   </div>
+
+  <section class="sec" id="demo">
+    <div class="label">Demo</div>
+    <h2 class="title">See it in action</h2>
+    <div class="video">
+      <video src="/media/redpilot-demo.mp4" poster="/media/redpilot-poster.jpg"
+             controls autoplay muted loop playsinline preload="metadata"></video>
+    </div>
+  </section>
 
   <section class="sec" id="what">
     <div class="label">Capabilities</div>

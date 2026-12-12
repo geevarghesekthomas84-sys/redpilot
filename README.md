@@ -49,6 +49,22 @@ redpilot agent target.com         # the AI plans → runs → reports, end to en
 
 <sub>⚠️ Authorized testing only — see the <a href="#-legal-disclaimer">Legal Disclaimer</a>.</sub>
 
+---
+
+## ▶ Demo
+
+**[▶ Watch the full demo (30s)](media/redpilot-combined.mp4)** &nbsp;·&nbsp; see it live at **[redpilot.itgg.space](https://redpilot.itgg.space)** &nbsp;·&nbsp; [▶ Setup](media/redpilot-setup.mp4) &nbsp;·&nbsp; [▶ Usage](media/redpilot-usage.mp4)
+
+<sub>Real output from the v2.1 CLI (offline/mock mode, target `example.com`).</sub>
+
+| `redpilot toolkit --xss` — recon + XSS | `redpilot llmscan` — LLM scan |
+|:--:|:--:|
+| ![toolkit --xss demo](media/redpilot-toolkit.gif) | ![llmscan demo](media/redpilot-llmscan.gif) |
+| **`redpilot skillscan` — MCP skill audit** | **`redpilot agent` — autonomous run** |
+| ![skillscan demo](media/redpilot-skillscan.gif) | ![agent demo](media/redpilot-agent.gif) |
+
+---
+
 ### What you get
 
 - **`redpilot agent`** — an autonomous agent: the AI chooses which modules to run, chains them, and writes the assessment.
