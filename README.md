@@ -47,7 +47,45 @@ redpilot setup                    # pick your AI + database (SQLite = zero setup
 redpilot agent target.com         # the AI plans → runs → reports, end to end
 ```
 
+<details>
+<summary><b>Install on Windows</b> — PowerShell · pipx · winget</summary>
+
+```powershell
+# One-liner (PowerShell): installs Python-based RedPilot + puts it on PATH
+irm https://redpilot.itgg.space/install.ps1 | iex
+
+# with external scanners (subfinder, nuclei, garak, xsstrike, …) and/or no AI extras:
+& ([scriptblock]::Create((irm https://redpilot.itgg.space/install.ps1))) -Tools
+& ([scriptblock]::Create((irm https://redpilot.itgg.space/install.ps1))) -NoAI
+
+# Or install manually:
+pipx install "redpilot[ai]"       # isolated + clean PATH (recommended)
+py -m pip install "redpilot[ai]"  # plain pip
+
+# winget — coming soon (needs a published .exe + winget-pkgs submission; see packaging/winget/)
+winget install RedPilot.RedPilot
+```
+
+Needs **Python 3.11+** (`winget install -e --id Python.Python.3.12`).
+</details>
+
 <sub>⚠️ Authorized testing only — see the <a href="#-legal-disclaimer">Legal Disclaimer</a>.</sub>
+
+---
+
+## ▶ Demo
+
+**[▶ Watch the full demo (30s)](media/redpilot-combined.mp4)** &nbsp;·&nbsp; see it live at **[redpilot.itgg.space](https://redpilot.itgg.space)** &nbsp;·&nbsp; [▶ Setup](media/redpilot-setup.mp4) &nbsp;·&nbsp; [▶ Usage](media/redpilot-usage.mp4)
+
+<sub>Real output from the v2.1 CLI (offline/mock mode, target `glogee.online`).</sub>
+
+| `redpilot toolkit --xss` — recon + XSS | `redpilot llmscan` — LLM scan |
+|:--:|:--:|
+| ![toolkit --xss demo](media/redpilot-toolkit.gif) | ![llmscan demo](media/redpilot-llmscan.gif) |
+| **`redpilot skillscan` — MCP skill audit** | **`redpilot agent` — autonomous run** |
+| ![skillscan demo](media/redpilot-skillscan.gif) | ![agent demo](media/redpilot-agent.gif) |
+
+---
 
 ### What you get
 
@@ -223,7 +261,7 @@ subfinder / assetfinder  →  dnsx  →  httpx  →  katana / hakrawler
 | `katana` | Next-gen crawling | `hakrawler` | Fast endpoint crawler |
 
 **Web app:** add `--xss` to run **XSStrike** against the pipeline's parameterised URLs
-(`redpilot toolkit example.com --xss`).
+(`redpilot toolkit glogee.online --xss`).
 
 </td>
 </tr>
@@ -250,14 +288,14 @@ redpilot tools --install                # installs Go / pip / git tools by metho
 
 ## ◇ Demo
 
-A 60-second tour — safe to run offline against `example.com`:
+A 60-second tour — safe to run offline against `glogee.online`:
 
 ```bash
 redpilot tools                       # see which recon binaries are installed
 redpilot tools --install             # install the Go recon suite (requires Go)
-redpilot scope add example.com       # define engagement scope
-redpilot toolkit example.com         # subfinder → httpx → katana → nuclei pipeline
-redpilot report example.com --format html --with-ai   # shareable HTML report + AI analysis
+redpilot scope add glogee.online       # define engagement scope
+redpilot toolkit glogee.online         # subfinder → httpx → katana → nuclei pipeline
+redpilot report glogee.online --format html --with-ai   # shareable HTML report + AI analysis
 ```
 
 > ▶️ Generate a walkthrough GIF for your fork with [`scripts/demo.sh`](scripts/demo.sh) — recipe in [`docs/demo.md`](docs/demo.md).
@@ -498,7 +536,7 @@ redpilot serve                               # http://127.0.0.1:8000  (docs at /
 # start a scan (returns a job id), then stream it
 curl -s -XPOST localhost:8000/scans -H "X-API-Key: $KEY" \
      -H 'content-type: application/json' \
-     -d '{"module":"toolkit","target":"example.com"}'
+     -d '{"module":"toolkit","target":"glogee.online"}'
 # → {"job_id":"…","status":"running"}
 #   GET /jobs/{id}         → status + typed findings
 #   WS  /ws/jobs/{id}      → live step/finding events
