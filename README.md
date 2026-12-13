@@ -47,6 +47,28 @@ redpilot setup                    # pick your AI + database (SQLite = zero setup
 redpilot agent target.com         # the AI plans → runs → reports, end to end
 ```
 
+<details>
+<summary><b>Install on Windows</b> — PowerShell · pipx · winget</summary>
+
+```powershell
+# One-liner (PowerShell): installs Python-based RedPilot + puts it on PATH
+irm https://redpilot.itgg.space/install.ps1 | iex
+
+# with external scanners (subfinder, nuclei, garak, xsstrike, …) and/or no AI extras:
+& ([scriptblock]::Create((irm https://redpilot.itgg.space/install.ps1))) -Tools
+& ([scriptblock]::Create((irm https://redpilot.itgg.space/install.ps1))) -NoAI
+
+# Or install manually:
+pipx install "redpilot[ai]"       # isolated + clean PATH (recommended)
+py -m pip install "redpilot[ai]"  # plain pip
+
+# winget — coming soon (needs a published .exe + winget-pkgs submission; see packaging/winget/)
+winget install RedPilot.RedPilot
+```
+
+Needs **Python 3.11+** (`winget install -e --id Python.Python.3.12`).
+</details>
+
 <sub>⚠️ Authorized testing only — see the <a href="#-legal-disclaimer">Legal Disclaimer</a>.</sub>
 
 ---

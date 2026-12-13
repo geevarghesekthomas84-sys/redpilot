@@ -1,0 +1,19 @@
+# Locale manifest — https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+PackageIdentifier: RedPilot.RedPilot
+PackageVersion: __PLACEHOLDER_VERSION__
+PackageLocale: en-US
+Publisher: RedPilot
+PackageName: RedPilot
+License: MIT
+ShortDescription: AI-orchestrated offensive security — one target in, a written assessment out.
+PackageUrl: https://redpilot.itgg.space
+PublisherUrl: https://github.com/geevarghesekthomas84-sys/redpilot
+Tags:
+  - security
+  - pentest
+  - recon
+  - offensive-security
+  - cli
+Moniker: redpilot
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

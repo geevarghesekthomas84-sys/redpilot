@@ -193,6 +193,7 @@
     <span class="brand"><span class="dot"></span>RedPilot</span>
     <span class="links">
       <a href="#demo">Demo</a>
+      <a href="#install">Install</a>
       <a href="#what">What it does</a>
       <a href="#commands">Commands</a>
       <a href="#safety">Safety</a>
@@ -254,6 +255,29 @@
     <div class="video">
       <video src="/media/redpilot-demo.mp4" poster="/media/redpilot-poster.jpg"
              controls autoplay muted loop playsinline preload="metadata"></video>
+    </div>
+  </section>
+
+  <section class="sec" id="install">
+    <div class="label">Install</div>
+    <h2 class="title">Up and running in one line</h2>
+    <div class="cmds">
+      <div class="cmd">
+        <div class="h"><b>Linux / macOS</b><span>pip</span></div>
+        <pre><span class="p">$</span> pip install <span class="f">"redpilot[ai]"</span></pre>
+      </div>
+      <div class="cmd">
+        <div class="h"><b>Windows</b><span>PowerShell · irm</span></div>
+        <pre><span class="p">PS&gt;</span> irm redpilot.itgg.space/install.ps1 | iex</pre>
+      </div>
+      <div class="cmd">
+        <div class="h"><b>Windows / any</b><span>pipx</span></div>
+        <pre><span class="p">$</span> pipx install <span class="f">"redpilot[ai]"</span></pre>
+      </div>
+      <div class="cmd">
+        <div class="h"><b>Windows</b><span>winget</span> <span class="new">soon</span></div>
+        <pre><span class="p">PS&gt;</span> winget install RedPilot.RedPilot</pre>
+      </div>
     </div>
   </section>
 
